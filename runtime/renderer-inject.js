@@ -844,7 +844,15 @@
     addPart(desired, "composer-toolbar", [
       ...selectorNodes("composer-toolbar"), ...fallbackComposerToolbarNodes(composerNodes),
     ]);
-    addPart(desired, "dialog", selectorNodes("overlay-dialog"));
+    // Applying backdrop-filter on a popover host creates a containing block for
+    // fixed descendants, breaking CSS Anchor Positioning on hover preview cards (#469).
+    addPart(desired, "dialog", selectorNodes("overlay-dialog").map((node) => {
+      const anchoredSurface = node.querySelector?.(":scope > [data-anchor-positioning]");
+      if (anchoredSurface && (node.hasAttribute?.("popover") || node.getAttribute?.("aria-modal") !== "true")) {
+        return anchoredSurface;
+      }
+      return node;
+    }));
     const homeHero = selectorNodes("game-source")[0] ??
       selectorNodes("home-icon")[0]?.parentElement;
     addPart(desired, "home-hero", homeHero ? [homeHero] : []);
@@ -1122,7 +1130,7 @@
       attributeFilter: [
         "class", "role", "data-testid", "data-app-shell-main-surface",
         "data-app-shell-active-page", "data-codex-composer-root", "type",
-        "data-mention-list-scroll-area",
+        "data-mention-list-scroll-area", "popover", "data-anchor-positioning",
       ],
     });
   };

@@ -1245,12 +1245,152 @@ function Get-DreamSkinCdpBrowserIdentity {
   }
 }
 
+function Initialize-DreamSkinTcpListenerQuery {
+  if ('CodexDreamSkin.TcpListenerQuery' -as [type]) { return }
+  Add-Type -TypeDefinition @'
+using System;
+using System.Collections.Generic;
+using System.Net;
+using System.Runtime.InteropServices;
+
+namespace CodexDreamSkin {
+  public sealed class TcpListenerEntry {
+    public string LocalAddress { get; set; }
+    public int LocalPort { get; set; }
+    public int OwningProcess { get; set; }
+  }
+
+  public static class TcpListenerQuery {
+    private const int AfInet = 2;
+    private const int AfInet6 = 23;
+    private const int TcpTableOwnerPidListener = 3;
+    private const int MibTcpStateListen = 2;
+    private const uint NoError = 0;
+    private const uint ErrorNotSupported = 50;
+    private const uint ErrorInsufficientBuffer = 122;
+    private const uint ErrorNoData = 232;
+    private const int MaxBufferBytes = 64 * 1024 * 1024;
+    private const int MaxRetries = 8;
+
+    [DllImport("iphlpapi.dll", SetLastError = true)]
+    private static extern uint GetExtendedTcpTable(
+      IntPtr pTcpTable,
+      ref int pdwSize,
+      [MarshalAs(UnmanagedType.Bool)] bool bOrder,
+      int ulAf,
+      int tableClass,
+      uint reserved);
+
+    public static TcpListenerEntry[] GetListeners(int port) {
+      var results = new List<TcpListenerEntry>();
+      ReadTable(AfInet, port, results, false);
+      ReadTable(AfInet6, port, results, true);
+      return results.ToArray();
+    }
+
+    private static void ReadTable(
+      int addressFamily,
+      int targetPort,
+      List<TcpListenerEntry> results,
+      bool allowUnsupported) {
+      int bufferSize = 0;
+      uint status = GetExtendedTcpTable(
+        IntPtr.Zero,
+        ref bufferSize,
+        false,
+        addressFamily,
+        TcpTableOwnerPidListener,
+        0);
+      if (status == ErrorNoData || (allowUnsupported && status == ErrorNotSupported)) {
+        return;
+      }
+      if (status != NoError && status != ErrorInsufficientBuffer) {
+        throw new InvalidOperationException("GetExtendedTcpTable failed during size query (Win32 error " + status + ").");
+      }
+      if (bufferSize < 4) {
+        return;
+      }
+
+      int rowSize = addressFamily == AfInet ? 24 : 56;
+      for (int attempt = 0; attempt < MaxRetries; attempt++) {
+        if (bufferSize < 4 || bufferSize > MaxBufferBytes) {
+          throw new InvalidOperationException("GetExtendedTcpTable returned an out-of-range buffer size.");
+        }
+        IntPtr buffer = Marshal.AllocHGlobal(bufferSize);
+        try {
+          int currentSize = bufferSize;
+          status = GetExtendedTcpTable(
+            buffer,
+            ref currentSize,
+            false,
+            addressFamily,
+            TcpTableOwnerPidListener,
+            0);
+          if (status == ErrorInsufficientBuffer) {
+            bufferSize = currentSize > bufferSize ? currentSize : bufferSize * 2;
+            continue;
+          }
+          if (status == ErrorNoData || (allowUnsupported && status == ErrorNotSupported)) {
+            return;
+          }
+          if (status != NoError) {
+            throw new InvalidOperationException("GetExtendedTcpTable failed while reading listeners (Win32 error " + status + ").");
+          }
+          if (currentSize < 4) {
+            return;
+          }
+
+          int count = Marshal.ReadInt32(buffer, 0);
+          if (count < 0 || 4L + (long)count * rowSize > currentSize) {
+            throw new InvalidOperationException("GetExtendedTcpTable returned truncated listener table data.");
+          }
+
+          byte[] addrBytes = new byte[addressFamily == AfInet ? 4 : 16];
+          for (int i = 0; i < count; i++) {
+            IntPtr rowPtr = IntPtr.Add(buffer, 4 + (i * rowSize));
+            int state;
+            int localPort;
+            int owningPid;
+            if (addressFamily == AfInet) {
+              state = Marshal.ReadInt32(rowPtr, 0);
+              localPort = (Marshal.ReadByte(rowPtr, 8) << 8) | Marshal.ReadByte(rowPtr, 9);
+              owningPid = Marshal.ReadInt32(rowPtr, 20);
+              if (state != MibTcpStateListen || localPort != targetPort) continue;
+              Marshal.Copy(IntPtr.Add(rowPtr, 4), addrBytes, 0, 4);
+            } else {
+              state = Marshal.ReadInt32(rowPtr, 48);
+              localPort = (Marshal.ReadByte(rowPtr, 20) << 8) | Marshal.ReadByte(rowPtr, 21);
+              owningPid = Marshal.ReadInt32(rowPtr, 52);
+              if (state != MibTcpStateListen || localPort != targetPort) continue;
+              Marshal.Copy(rowPtr, addrBytes, 0, 16);
+            }
+
+            results.Add(new TcpListenerEntry {
+              LocalAddress = new IPAddress(addrBytes).ToString(),
+              LocalPort = localPort,
+              OwningProcess = owningPid,
+            });
+          }
+          return;
+        } finally {
+          Marshal.FreeHGlobal(buffer);
+        }
+      }
+
+      throw new InvalidOperationException("GetExtendedTcpTable did not stabilize within the retry budget.");
+    }
+  }
+}
+'@
+}
+
 function Get-DreamSkinPortListeners {
   param([int]$Port)
-  if (-not (Get-Command Get-NetTCPConnection -ErrorAction SilentlyContinue)) {
-    throw 'Get-NetTCPConnection is required to verify CDP listener ownership.'
-  }
-  return @(Get-NetTCPConnection -State Listen -LocalPort $Port -ErrorAction SilentlyContinue)
+  # Query the Win32 TCP listener table directly via iphlpapi.dll instead of
+  # relying on Get-NetTCPConnection (CIM/WMI), which can miss active loopback
+  # listeners on recent Windows 11 25H2/26H2 builds (#442).
+  Initialize-DreamSkinTcpListenerQuery
+  return @([CodexDreamSkin.TcpListenerQuery]::GetListeners($Port))
 }
 
 function Test-DreamSkinPortAvailable {
@@ -1409,11 +1549,73 @@ function Stop-DreamSkinRecordedInjector {
   param([AllowNull()][object]$State)
   if ($null -eq $State -or -not $State.injectorPid) { return $true }
   $processId = [int]$State.injectorPid
+  $expectedStartedAt = $null
+  if ($State.injectorStartedAt) {
+    try {
+      if ($State.injectorStartedAt -is [DateTime]) {
+        $expectedStartedAt = $State.injectorStartedAt.ToUniversalTime().ToString('o')
+      } else {
+        $parsedStartedAt = [DateTimeOffset]::Parse(
+          "$($State.injectorStartedAt)",
+          [System.Globalization.CultureInfo]::InvariantCulture,
+          [System.Globalization.DateTimeStyles]::RoundtripKind
+        )
+        $expectedStartedAt = $parsedStartedAt.UtcDateTime.ToString('o')
+      }
+    } catch {
+      throw 'The saved Dream Skin injector start time is invalid. State was preserved.'
+    }
+  }
   $processHandle = Get-Process -Id $processId -ErrorAction SilentlyContinue
   if (-not $processHandle) { return $true }
+  $hasExited = $false
+  try { $hasExited = [bool]$processHandle.HasExited } catch {}
+  if ($hasExited) { return $true }
+
+  # The Dream Skin injector always runs as node.exe in the current user session.
+  # A live PID in another session (such as session-0 svchost.exe or System) or a
+  # non-node process proves Windows recycled the PID after our injector exited:
+  # never signal it, and return $false so callers archive the stale state (#445).
+  $currentSessionId = $null
+  try { $currentSessionId = (Get-Process -Id $PID -ErrorAction Stop).SessionId } catch {}
+  $targetSessionId = $null
+  try { $targetSessionId = $processHandle.SessionId } catch {}
+  if ($null -ne $currentSessionId -and $null -ne $targetSessionId -and
+    $targetSessionId -ne $currentSessionId) {
+    Write-Warning "Recorded injector PID $processId now belongs to session $targetSessionId; treating the saved state as stale."
+    return $false
+  }
+  $processName = $null
+  try { $processName = "$($processHandle.ProcessName)" } catch {}
+  if ($processName -and $processName -ine 'node') {
+    Write-Warning "Recorded injector PID $processId now belongs to '$processName'; treating the saved state as stale."
+    return $false
+  }
+
+  $startedAt = $null
+  $startTimeReadable = $false
+  try {
+    $startedAt = $processHandle.StartTime.ToUniversalTime().ToString('o')
+    $startTimeReadable = $true
+  } catch {
+    $exitedWhileReadingStart = $false
+    try { $exitedWhileReadingStart = [bool]$processHandle.HasExited } catch {}
+    if ($exitedWhileReadingStart) { return $true }
+  }
+  if ($startTimeReadable -and $expectedStartedAt -and $startedAt -cne $expectedStartedAt) {
+    Write-Warning "Recorded injector PID $processId started at a different time than the saved process; treating the saved state as stale."
+    return $false
+  }
+
   $process = Get-CimInstance Win32_Process -Filter "ProcessId = $processId" -ErrorAction SilentlyContinue
   if (-not $process) {
-    if ($processHandle.HasExited) { return $true }
+    $exitedAfterCim = $false
+    try { $exitedAfterCim = [bool]$processHandle.HasExited } catch {}
+    if ($exitedAfterCim) { return $true }
+    if (-not $startTimeReadable) {
+      Write-Warning "Recorded injector PID $processId is live but cannot be inspected; treating the saved state as stale."
+      return $false
+    }
     throw "The recorded injector PID $processId is running, but its identity cannot be inspected. State was preserved."
   }
 
@@ -1427,7 +1629,17 @@ function Stop-DreamSkinRecordedInjector {
   $processPath = Get-DreamSkinProcessExecutablePath -ProcessInfo $process
   $commandLine = "$($process.CommandLine)"
   if (-not $processPath -or -not $commandLine) {
+    if (-not $startTimeReadable) {
+      Write-Warning "Recorded injector PID $processId is live but has no readable identity; treating the saved state as stale."
+      return $false
+    }
     throw "The recorded injector PID $processId is running, but its identity cannot be inspected. State was preserved."
+  }
+  if (-not $startTimeReadable) {
+    $exitedBeforeVerify = $false
+    try { $exitedBeforeVerify = [bool]$processHandle.HasExited } catch {}
+    if ($exitedBeforeVerify) { return $true }
+    throw "The recorded injector PID $processId is running, but its start time cannot be inspected. State was preserved."
   }
   $isNodeExecutable = [System.IO.Path]::GetFileName("$processPath") -ieq 'node.exe'
   $nodeMatches = -not $State.nodePath -or
@@ -1445,13 +1657,7 @@ function Stop-DreamSkinRecordedInjector {
     $browserPattern = '(?:^|\s)(?i:--browser-id)(?:=|\s+)' + [regex]::Escape("$($State.browserId)") + '(?=$|\s)'
     $injectorMatches = $injectorMatches -and [regex]::IsMatch($commandLine, $browserPattern)
   }
-  try {
-    $startedAt = $processHandle.StartTime.ToUniversalTime().ToString('o')
-  } catch {
-    if ($processHandle.HasExited) { return $true }
-    throw "The recorded injector PID $processId is running, but its start time cannot be inspected. State was preserved."
-  }
-  $startMatches = -not $State.injectorStartedAt -or $startedAt -eq "$($State.injectorStartedAt)"
+  $startMatches = -not $expectedStartedAt -or $startedAt -ceq $expectedStartedAt
   $identityMatches = [bool]($isNodeExecutable -and $nodeMatches -and $injectorMatches -and $startMatches)
 
   if (-not $identityMatches) {

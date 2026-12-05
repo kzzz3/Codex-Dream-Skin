@@ -1279,12 +1279,13 @@ try {
   $css = Read-DreamSkinUtf8File -Path (Join-Path $Root 'assets\dream-skin.css')
   foreach ($requiredCss in @(
     'background-image: var(--dream-skin-art)',
-    'main:is(.main-surface, [data-app-shell-main-surface], [class*="_MainContentSurface_"]) > header:is(.app-header-tint, [data-app-shell-header-edge-scroll], [class*="_Header_"])',
+    'main:is(.main-surface, [data-app-shell-main-surface], [class*="_MainContentSurface_"]) > header:is(.app-header-tint, [data-app-shell-header-edge-scroll], [data-app-shell-titlebar], [class*="_Header_"])',
     '[class~="group/application-menu-top-bar"]',
     '.app-shell-main-content-top-fade',
     'data-app-shell-main-content-top-fade',
     '_MainContentTopFade_',
     '.thread-scroll-container .bg-gradient-to-t.from-token-main-surface-primary',
+    '.thread-scroll-container .pointer-events-none.sticky.bottom-0 > .pointer-events-none.absolute.from-surface[class*="_background_"][class*="_fade_"]',
     '--ds-immersive-composer',
     'background-position: var(--ds-art-position)',
     'html[data-dream-skin="active"]',
@@ -1603,6 +1604,17 @@ try {
       port = $recordedInjectorPort
       browserId = $recordedInjectorBrowserId
     }
+    # PowerShell 7 deserializes ISO timestamps in JSON as DateTime objects.
+    # Exercise both JSON round-trip and DateTime inputs on the real fixture
+    # without stringifying an already-parsed DateTime (which truncates ticks).
+    $recordedInjectorState = $recordedInjectorState | ConvertTo-Json | ConvertFrom-Json
+    if ($recordedInjectorState.injectorStartedAt -is [string]) {
+      $recordedInjectorState.injectorStartedAt = [DateTime]::Parse(
+        $recordedInjectorState.injectorStartedAt,
+        [System.Globalization.CultureInfo]::InvariantCulture,
+        [System.Globalization.DateTimeStyles]::RoundtripKind
+      )
+    }
     if (-not (Stop-DreamSkinRecordedInjector -State $recordedInjectorState)) {
       throw 'The identity-validated recorded injector did not report a successful stop.'
     }
@@ -1614,6 +1626,113 @@ try {
     if (-not $recordedInjectorProcess.HasExited) {
       Stop-Process -InputObject $recordedInjectorProcess -Force -ErrorAction SilentlyContinue
       [void]$recordedInjectorProcess.WaitForExit(15000)
+    }
+  }
+
+  # Issue #445: a PID recycled to System (session 0) or a newer unrelated process
+  # must return $false (stale state) instead of throwing and blocking Restore/Uninstall.
+  $staleSystemState = [pscustomobject]@{
+    injectorPid = 4
+    injectorStartedAt = '2026-10-26T15:19:55.2359305Z'
+    injectorPath = $recordedInjectorFixture
+    nodePath = $node.Path
+    port = $recordedInjectorPort
+    browserId = $recordedInjectorBrowserId
+  }
+  $staleSystemStopped = Stop-DreamSkinRecordedInjector -State $staleSystemState 3>$null
+  if ($staleSystemStopped -ne $false) {
+    throw 'A recycled System PID did not report stale state ($false).'
+  }
+
+  $unrelatedNode = Start-Process -FilePath $node.Path `
+    -ArgumentList (ConvertTo-DreamSkinProcessArgument -Value $recordedInjectorFixture) `
+    -WindowStyle Hidden -PassThru
+  try {
+    Start-Sleep -Milliseconds 250
+    if ($unrelatedNode.HasExited) {
+      throw 'Unrelated Node fixture exited before stale/mismatch identity checks ran.'
+    }
+    $staleRecycledNodeState = [pscustomobject]@{
+      injectorPid = $unrelatedNode.Id
+      injectorStartedAt = $unrelatedNode.StartTime.AddMinutes(-5).ToUniversalTime().ToString('o')
+      injectorPath = $recordedInjectorFixture
+      nodePath = $node.Path
+      port = $recordedInjectorPort
+      browserId = $recordedInjectorBrowserId
+    }
+    $staleNodeStopped = Stop-DreamSkinRecordedInjector -State $staleRecycledNodeState 3>$null
+    $unrelatedNode.Refresh()
+    if ($staleNodeStopped -ne $false -or $unrelatedNode.HasExited) {
+      throw 'A recycled Node PID with a different start time was not treated as stale without signaling.'
+    }
+
+    $mismatchedSameStartState = [pscustomobject]@{
+      injectorPid = $unrelatedNode.Id
+      injectorStartedAt = $unrelatedNode.StartTime.ToUniversalTime().ToString('o')
+      injectorPath = $recordedInjectorFixture
+      nodePath = $node.Path
+      port = $recordedInjectorPort
+      browserId = $recordedInjectorBrowserId
+    }
+    $mismatchedRejected = $false
+    try {
+      $null = Stop-DreamSkinRecordedInjector -State $mismatchedSameStartState
+    } catch {
+      if ($_.Exception.Message -notmatch 'State was preserved\.') { throw }
+      $mismatchedRejected = $true
+    }
+    $unrelatedNode.Refresh()
+    if (-not $mismatchedRejected -or $unrelatedNode.HasExited) {
+      throw 'A same-start-time Node process with mismatched command line did not fail closed safely.'
+    }
+  } finally {
+    if (-not $unrelatedNode.HasExited) {
+      Stop-Process -InputObject $unrelatedNode -Force -ErrorAction SilentlyContinue
+      [void]$unrelatedNode.WaitForExit(15000)
+    }
+  }
+
+  # Issue #442: verify Win32 GetExtendedTcpTable listener enumeration on live
+  # IPv4 and IPv6 loopback sockets and confirm non-Codex owners are still rejected.
+  $ipv4Listener = [System.Net.Sockets.TcpListener]::new([System.Net.IPAddress]::Loopback, 0)
+  $ipv4Listener.Start()
+  $ipv4Port = ([System.Net.IPEndPoint]$ipv4Listener.LocalEndpoint).Port
+  try {
+    $ipv4Entries = @(Get-DreamSkinPortListeners -Port $ipv4Port)
+    $ipv4Match = @($ipv4Entries | Where-Object {
+      $_.LocalAddress -ceq '127.0.0.1' -and $_.LocalPort -eq $ipv4Port -and $_.OwningProcess -eq $PID
+    })
+    if ($ipv4Match.Count -eq 0 -or (Test-DreamSkinPortAvailable -Port $ipv4Port)) {
+      throw "GetExtendedTcpTable did not report live IPv4 loopback listener on port $ipv4Port."
+    }
+    $fakeCodex = [pscustomobject]@{ Executable = 'C:\Program Files\WindowsApps\OpenAI.Codex_0.0.0.0_x64__test\app\ChatGPT.exe' }
+    if (Test-DreamSkinCodexPortOwner -Port $ipv4Port -Codex $fakeCodex) {
+      throw 'Test-DreamSkinCodexPortOwner accepted a loopback listener owned by PowerShell.'
+    }
+  } finally {
+    $ipv4Listener.Stop()
+  }
+  if ((Get-DreamSkinPortListeners -Port $ipv4Port).Count -ne 0) {
+    throw "Closed IPv4 loopback listener on port $ipv4Port was still reported."
+  }
+
+  if ([System.Net.Sockets.Socket]::OSSupportsIPv6) {
+    $ipv6Listener = [System.Net.Sockets.TcpListener]::new([System.Net.IPAddress]::IPv6Loopback, 0)
+    $ipv6Listener.Start()
+    $ipv6Port = ([System.Net.IPEndPoint]$ipv6Listener.LocalEndpoint).Port
+    try {
+      $ipv6Entries = @(Get-DreamSkinPortListeners -Port $ipv6Port)
+      $ipv6Match = @($ipv6Entries | Where-Object {
+        $_.LocalAddress -ceq '::1' -and $_.LocalPort -eq $ipv6Port -and $_.OwningProcess -eq $PID
+      })
+      if ($ipv6Match.Count -eq 0) {
+        throw "GetExtendedTcpTable did not report live IPv6 loopback listener on port $ipv6Port."
+      }
+    } finally {
+      $ipv6Listener.Stop()
+    }
+    if ((Get-DreamSkinPortListeners -Port $ipv6Port).Count -ne 0) {
+      throw "Closed IPv6 loopback listener on port $ipv6Port was still reported."
     }
   }
 

@@ -178,8 +178,36 @@ try {
     Start-Process -FilePath $powershell -ArgumentList $argumentLine -WindowStyle Hidden | Out-Null
   }
 } catch {
-  Show-DreamSkinBootstrapMessage -Message $_.Exception.Message -Kind Error
-  Write-Error $_
+  $bootstrapError = $_
+  try {
+    if ((Test-Path -LiteralPath $stateRoot -PathType Container) -and
+      (((Get-Item -LiteralPath $stateRoot -Force).Attributes -band [System.IO.FileAttributes]::ReparsePoint) -eq 0)) {
+      $logName = if ($Uninstall) { 'uninstall-error.log' } else { 'bootstrap-error.log' }
+      $logPath = Join-Path $stateRoot $logName
+      if (-not (Test-Path -LiteralPath $logPath) -or
+        (((Get-Item -LiteralPath $logPath -Force).Attributes -band [System.IO.FileAttributes]::ReparsePoint) -eq 0)) {
+        $actionLabel = if ($Uninstall) {
+          'uninstall'
+        } elseif ($Install) {
+          'install'
+        } elseif ($LaunchTray) {
+          'launch-tray'
+        } else {
+          'bootstrap'
+        }
+        $sanitizedMessage = ("$($bootstrapError.Exception.Message)" -replace '[\r\n]+', ' ').Trim()
+        $entry = "[{0}] action={1} silent={2} error={3}`r`n" -f (
+          (Get-Date).ToUniversalTime().ToString('o'),
+          $actionLabel,
+          [bool]$Silent,
+          $sanitizedMessage
+        )
+        [System.IO.File]::AppendAllText($logPath, $entry, [System.Text.UTF8Encoding]::new($false))
+      }
+    }
+  } catch {}
+  Show-DreamSkinBootstrapMessage -Message $bootstrapError.Exception.Message -Kind Error
+  Write-Error $bootstrapError
   exit 1
 } finally {
   if ($null -ne $managerMaintenance) {

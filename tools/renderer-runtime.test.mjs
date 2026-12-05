@@ -36,7 +36,7 @@ function classList(initial) {
 function makeFixture({
   nativeAppearance = "dark", settings = false, settingsPanel = false, adopted = true,
   generic = false, genericComposer = true, genericHome = false, genericSearch = false,
-  modernMessages = false, modernComposerLayout = false, cachedPages = false,
+  modernMessages = false, modernComposerLayout = false, cachedPages = false, nativeDialogs = false,
   pathname = "/index.html", initialRoute = "",
 } = {}) {
   const attrs = new Map();
@@ -190,7 +190,7 @@ function makeFixture({
     partFixtures.composerToolbar = makeDomNode("composer-toolbar", partFixtures.composer);
     register("aside.app-shell-left-panel", partFixtures.sidebar);
     register("main:is(.main-surface, [data-app-shell-main-surface], [class*=\"_MainContentSurface_\"])", partFixtures.main);
-    register("header:is(.app-header-tint, [data-app-shell-header-edge-scroll], [class*=\"_Header_\"])", partFixtures.header);
+    register("header:is(.app-header-tint, [data-app-shell-header-edge-scroll], [data-app-shell-titlebar], [class*=\"_Header_\"])", partFixtures.header);
     register('[data-testid="home-icon"]', partFixtures.homeIcon);
     register('[data-feature="game-source"]', partFixtures.homeHero);
     register('[role="main"]:has([data-testid="home-icon"])', partFixtures.home);
@@ -206,6 +206,20 @@ function makeFixture({
     }
     register(':is(.composer-surface-chrome, [class*="_ComposerLayoutRoot_"], [data-composer-surface-variant][data-composer-radius-variant])', partFixtures.composer);
     register(':is(.composer-surface-chrome [class*="_footer_"], [class*="_ComposerLayoutRoot_"] [class*="_ComposerLayoutFooter_"], [data-composer-surface-variant][data-composer-radius-variant] :is([data-composer-footer-responsive], [class*="_ComposerLayoutFooter_"], [class*="_footer_"]))', partFixtures.composerToolbar);
+  }
+  if (nativeDialogs) {
+    partFixtures.dialog = makeDomNode("dialog", body, new Map([["aria-modal", "true"]]));
+    partFixtures.popoverHost = makeDomNode("popover-host", body, new Map([["popover", "manual"]]));
+    partFixtures.popoverSurface = makeDomNode("popover-surface", partFixtures.popoverHost,
+      new Map(), [":scope > [data-anchor-positioning]"]);
+    partFixtures.anchoredDialogHost = makeDomNode("anchored-dialog-host", body);
+    partFixtures.anchoredDialogSurface = makeDomNode("anchored-dialog-surface", partFixtures.anchoredDialogHost,
+      new Map(), [":scope > [data-anchor-positioning]"]);
+    partFixtures.unanchoredPopover = makeDomNode("unanchored-popover", body, new Map([["popover", "auto"]]));
+    register('[role="dialog"]', partFixtures.dialog);
+    register('[role="dialog"]', partFixtures.popoverHost);
+    register('[role="dialog"]', partFixtures.anchoredDialogHost);
+    register('[role="dialog"]', partFixtures.unanchoredPopover);
   }
   if (cachedPages) {
     const page = (name, active) => makeDomNode(name, body,
@@ -463,7 +477,7 @@ export async function runRendererRuntimeTest(assetRoot) {
   // canonical CSS therefore gates on the :has()-free home-route-css alias.
   assert.match(css, /main:is\(\.main-surface, \[data-app-shell-main-surface\], \[class\*=\"_MainContentSurface_\"\]\):has\(\[role="main"\]\)/);
   assert.match(css, /main:is\(\.main-surface, \[data-app-shell-main-surface\], \[class\*=\"_MainContentSurface_\"\]\):not\(:has\(\[role="main"\]\)\)/);
-  assert.match(css, /header:is\(\.app-header-tint, \[data-app-shell-header-edge-scroll\], \[class\*=\"_Header_\"\]\)/);
+  assert.match(css, /header:is\(\.app-header-tint, \[data-app-shell-header-edge-scroll\], \[data-app-shell-titlebar\], \[class\*=\"_Header_\"\]\)/);
   // Codex 26.924 tags the route wrapper with the same attribute, so the bare
   // form would hide the thread and composer with the fade (#415).
   assert.match(css, /:is\(\.app-shell-main-content-top-fade, \[data-app-shell-main-content-top-fade\]:not\(:has\(\*\)\), \[class\*=\"_MainContentTopFade_\"\]\)/);
@@ -859,6 +873,21 @@ export async function runRendererRuntimeTest(assetRoot) {
     "Codex 26.818 user bubbles must expose the public message part at their adaptive boundary.");
   assert.equal(modernMessages.partFixtures.assistantMessage.getAttribute("data-ds-part"), "message",
     "Codex 26.727 assistant message containers must expose the public message part.");
+
+  const nativeDialogs = makeFixture({ nativeAppearance: "dark", nativeDialogs: true });
+  vm.runInNewContext(nativeDialogs.payloadFor(), nativeDialogs.context);
+  assert.equal(nativeDialogs.partFixtures.dialog.getAttribute("data-ds-part"), "dialog",
+    "A regular modal dialog must retain its theme part.");
+  assert.equal(nativeDialogs.partFixtures.popoverHost.getAttribute("data-ds-part"), null,
+    "The native popover host must not receive dialog styles whose backdrop-filter hijacks anchor positioning (#469).");
+  assert.equal(nativeDialogs.partFixtures.popoverSurface.getAttribute("data-ds-part"), "dialog",
+    "The anchored popover surface must receive the dialog theme part (#469).");
+  assert.equal(nativeDialogs.partFixtures.anchoredDialogHost.getAttribute("data-ds-part"), null,
+    "A non-modal anchored dialog wrapper must not receive dialog styles that hijack anchor positioning.");
+  assert.equal(nativeDialogs.partFixtures.anchoredDialogSurface.getAttribute("data-ds-part"), "dialog",
+    "The anchored child of a non-modal dialog wrapper must receive the dialog theme part.");
+  assert.equal(nativeDialogs.partFixtures.unanchoredPopover.getAttribute("data-ds-part"), "dialog",
+    "A popover without an anchor surface must retain its theme part.");
 
   const generic = makeFixture({ nativeAppearance: "dark", generic: true });
   vm.runInNewContext(generic.payloadFor(), generic.context);

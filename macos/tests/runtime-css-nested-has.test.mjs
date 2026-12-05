@@ -83,4 +83,32 @@ for (const file of files) {
     assert.match(css, lightShadowRule,
       "Full task mode must retain the light-shell Markdown contrast shadow (#309).");
   });
+
+  test(`sticky composer fade clears legacy and Codex 26.1021 CSS Modules fades in ${file}`, () => {
+    const css = readFileSync(join(root, file), "utf8");
+    assert.ok(
+      css.includes(".thread-scroll-container .pointer-events-none.sticky > [aria-hidden=\"true\"].pointer-events-none.absolute.bg-gradient-to-t.from-surface"),
+      "Legacy sticky composer gradient fade selector must remain present.",
+    );
+    const cssModuleSelector = ".thread-scroll-container .pointer-events-none.sticky.bottom-0 > .pointer-events-none.absolute.from-surface[class*=\"_background_\"][class*=\"_fade_\"]";
+    assert.ok(
+      css.includes(cssModuleSelector),
+      "Codex 26.1021 CSS Modules sticky composer fade selector must be present (#449).",
+    );
+    const ruleBody = css.slice(css.indexOf(cssModuleSelector)).split("}")[0];
+    assert.match(ruleBody, /background:\s*transparent\s*!important;/);
+    assert.match(ruleBody, /background-image:\s*none\s*!important;/);
+  });
+
+  test(`Codex 26.1120+ surface backing and composer body stay transparent in ${file}`, () => {
+    const css = readFileSync(join(root, file), "utf8");
+    const backingNeedle = 'html[data-dream-skin="active"] [data-app-shell-surface-backing="true"]';
+    assert.ok(css.includes(backingNeedle),
+      "Codex 26.1120+ full-pane surface backing must be cleared so the wallpaper is not double-veiled (#472).");
+    const backingRule = css.slice(css.indexOf(backingNeedle)).split("}")[0];
+    assert.match(backingRule, /background:\s*transparent\s*!important;/);
+    const bodyNeedle = '[data-ds-part="composer"] [data-composer-body]';
+    assert.ok(css.includes(bodyNeedle),
+      "Codex 26.1117+ [data-composer-body] must be cleared alongside legacy _ComposerLayoutBody_.");
+  });
 }
