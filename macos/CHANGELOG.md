@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.5.22
+
+- 适配 Codex `26.1117+` 顶栏锚点 `header[data-app-shell-titlebar]`（[Fei-Away/Codex-Dream-Skin#453](https://github.com/Fei-Away/Codex-Dream-Skin/issues/453)、[#473](https://github.com/Fei-Away/Codex-Dream-Skin/issues/473)），消除新版本顶栏锚点缺失导致的 L0 校验失败与状态异常，保留历史锚点兼容。
+- 清除 Codex `26.1120+` 新增的主区背景底层 `[data-app-shell-surface-backing="true"]` 与新版输入框内层 `[data-composer-body]`，修复壁纸被双重遮挡及输入框保留原生灰底的问题（[Fei-Away/Codex-Dream-Skin#472](https://github.com/Fei-Away/Codex-Dream-Skin/issues/472)）。
+- 修复 `backdrop-filter` 作用在原生 popover 宿主上导致侧栏悬停预览卡被弹到视口左上角的问题（[Fei-Away/Codex-Dream-Skin#469](https://github.com/Fei-Away/Codex-Dream-Skin/issues/469)），改为将 `data-ds-part="dialog"` 落在 `:scope > [data-anchor-positioning]` 卡片本身。
+- 修复 Codex `26.1021` 输入框上方 CSS Modules 渐隐层未清除导致的 32px 深色硬边（[Fei-Away/Codex-Dream-Skin#449](https://github.com/Fei-Away/Codex-Dream-Skin/issues/449)）。完整说明见 [v1.5.22 发布说明](../docs/releases/v1.5.22.md)。
+
 ## 1.5.21
 
 - 本版修复 Windows Node.js 代理警告问题；macOS 无运行时行为变更，仅同步版本号。完整说明见 [v1.5.21 发布说明](../docs/releases/v1.5.21.md)。

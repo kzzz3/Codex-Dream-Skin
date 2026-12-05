@@ -1,5 +1,13 @@
 # Windows Changelog
 
+## 1.5.22
+
+- 适配 Codex `26.1117+` / `26.1123` 顶栏锚点 `header[data-app-shell-titlebar]`（[Fei-Away/Codex-Dream-Skin#453](https://github.com/Fei-Away/Codex-Dream-Skin/issues/453)、[#473](https://github.com/Fei-Away/Codex-Dream-Skin/issues/473)），解决换肤后短暂显示又触发“显示校验失败”并回滚的问题。
+- 清除 Codex `26.1120+` / `26.1123` 主区底层 `[data-app-shell-surface-backing="true"]` 与新版输入框内层 `[data-composer-body]`，避免壁纸被双重遮罩压暗或输入框残留原生不透明灰底。
+- 修复原生悬停预览卡因 popover 宿主获得 `backdrop-filter` 而跳到视口左上角的问题（[Fei-Away/Codex-Dream-Skin#469](https://github.com/Fei-Away/Codex-Dream-Skin/issues/469)），以及 Codex `26.1021` 输入框上方 32px 深色渐隐硬边（[Fei-Away/Codex-Dream-Skin#449](https://github.com/Fei-Away/Codex-Dream-Skin/issues/449)）。
+- 修复 Windows 已记录的 `injectorPid` 被系统复用（如 session 0 服务或新进程）导致恢复与卸载永久报 `exit code 1` 的问题（[Fei-Away/Codex-Dream-Skin#445](https://github.com/Fei-Away/Codex-Dream-Skin/issues/445)）：在不向无关进程发信号的前提下归档陈旧状态继续恢复，同步兼容 PowerShell 7 的 `injectorStartedAt` `DateTime` 反序列化，并在静默安装/卸载失败时写入 `uninstall-error.log` / `bootstrap-error.log`。
+- 将 Windows 回环端口监听查询改为直接调用 `iphlpapi.dll` 的 `GetExtendedTcpTable`（支持 IPv4/IPv6，保留全部回环与官方 Codex 进程归属校验），解决部分 Windows 11 25H2/26H2 环境下 `Get-NetTCPConnection` 漏报监听导致误判 CDP 不可用的问题（[Fei-Away/Codex-Dream-Skin#442](https://github.com/Fei-Away/Codex-Dream-Skin/issues/442)）。完整说明见 [v1.5.22 发布说明](../docs/releases/v1.5.22.md)。
+
 ## 1.5.21
 
 - 修复启用 `NODE_USE_ENV_PROXY` 时，Node 的无害 stderr 警告被 Windows PowerShell 5.1 升级为终止错误、导致安装或主题操作失败的问题；图片、Safe CSS、主题 ZIP 和 payload 校验统一通过原生命令封装执行。
