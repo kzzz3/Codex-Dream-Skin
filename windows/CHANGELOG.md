@@ -1,5 +1,9 @@
 # Windows Changelog
 
+## 1.5.23
+
+- 同步共享运行时样式与版本号以修复 macOS 失焦遮罩盖住壁纸的问题；Windows 端无额外行为变更。完整说明见 [v1.5.23 发布说明](../docs/releases/v1.5.23.md)。
+
 ## 1.5.22
 
 - 适配 Codex `26.1117+` / `26.1123` 顶栏锚点 `header[data-app-shell-titlebar]`（[Fei-Away/Codex-Dream-Skin#453](https://github.com/Fei-Away/Codex-Dream-Skin/issues/453)、[#473](https://github.com/Fei-Away/Codex-Dream-Skin/issues/473)），解决换肤后短暂显示又触发“显示校验失败”并回滚的问题。

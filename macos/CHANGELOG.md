@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.5.23
+
+- 修复 macOS 切换去其他窗口（失焦）以及 `>= 4K` / `opaqueWindows` 模式下，Codex 原生 `.macos-window-backdrop` 遮罩层变为不透明并盖住 `body` 壁纸的问题；皮肤激活期间保持隐藏该遮罩，暂停或恢复默认外观后恢复原生行为。完整说明见 [v1.5.23 发布说明](../docs/releases/v1.5.23.md)。
+
 ## 1.5.22
 
 - 适配 Codex `26.1117+` 顶栏锚点 `header[data-app-shell-titlebar]`（[Fei-Away/Codex-Dream-Skin#453](https://github.com/Fei-Away/Codex-Dream-Skin/issues/453)、[#473](https://github.com/Fei-Away/Codex-Dream-Skin/issues/473)），消除新版本顶栏锚点缺失导致的 L0 校验失败与状态异常，保留历史锚点兼容。
