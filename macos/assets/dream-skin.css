@@ -216,6 +216,17 @@ html[data-dream-skin="active"] body::before {
   content: none;
 }
 
+/* Codex macOS appends an inert full-viewport .macos-window-backdrop (z-index: -1)
+   directly under body and toggles its inline opacity to 1 on window blur (and on
+   >=4K or opaque-window modes). Because body's wide wallpaper paints onto the
+   root canvas beneath z-index: -1, hide this native backdrop while active so
+   focusing another window does not cover the skin. */
+html[data-dream-skin="active"] .macos-window-backdrop {
+  display: none !important;
+  opacity: 0 !important;
+  background: transparent !important;
+}
+
 html[data-dream-skin="active"] aside.app-shell-left-panel {
   background:
     linear-gradient(180deg,

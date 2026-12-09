@@ -111,4 +111,17 @@ for (const file of files) {
     assert.ok(css.includes(bodyNeedle),
       "Codex 26.1117+ [data-composer-body] must be cleared alongside legacy _ComposerLayoutBody_.");
   });
+
+  test(`macOS unfocused .macos-window-backdrop stays hidden while skin is active in ${file}`, () => {
+    const css = readFileSync(join(root, file), "utf8");
+    const backdropSelector = 'html[data-dream-skin="active"] .macos-window-backdrop';
+    assert.ok(
+      css.includes(`${backdropSelector} {`),
+      "Active skin must scope-hide Codex's .macos-window-backdrop so window blur does not cover body wallpaper.",
+    );
+    const backdropRule = css.slice(css.indexOf(`${backdropSelector} {`)).split("}")[0];
+    assert.match(backdropRule, /display:\s*none\s*!important;/);
+    assert.match(backdropRule, /opacity:\s*0\s*!important;/);
+    assert.match(backdropRule, /background:\s*transparent\s*!important;/);
+  });
 }
