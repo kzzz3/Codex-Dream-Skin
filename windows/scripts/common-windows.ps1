@@ -331,6 +331,19 @@ function Test-DreamSkinTrayActive {
   }
 }
 
+function Test-DreamSkinTrayCommandLine {
+  param([string]$CommandLine, [string]$ScriptPath)
+
+  if (-not $CommandLine -or $CommandLine -match '[\x00-\x08\x0a-\x1f]') { return $false }
+  $hostPattern = '(?:"(?:[^"\r\n]*[\\/])?(?:powershell|pwsh)\.exe"|(?:[^" \t\r\n]*[\\/])?(?:powershell|pwsh)\.exe)'
+  $prefixPattern = '\A[ \t]*' + $hostPattern + '[ \t]+-NoProfile[ \t]+-STA[ \t]+-WindowStyle[ \t]+Hidden[ \t]+-ExecutionPolicy[ \t]+RemoteSigned[ \t]+-File[ \t]+'
+  $target = [regex]::Match($CommandLine,
+    $prefixPattern + '(?:"(?<script>[^"\r\n]+)"|(?<script>[^" \t\r\n]+))(?=[ \t]|\z)',
+    [System.Text.RegularExpressions.RegexOptions]::IgnoreCase -bor [System.Text.RegularExpressions.RegexOptions]::CultureInvariant)
+  return $target.Success -and [string]::Equals($target.Groups['script'].Value, $ScriptPath,
+    [System.StringComparison]::OrdinalIgnoreCase)
+}
+
 function Stop-DreamSkinTrayProcess {
   param(
     [string[]]$ScriptPaths = @(),
@@ -350,7 +363,7 @@ function Stop-DreamSkinTrayProcess {
       if ($process.ProcessId -eq $PID -or -not $process.CommandLine) { continue }
       $matchesTray = $false
       foreach ($scriptPath in $normalized) {
-        if ($process.CommandLine.IndexOf($scriptPath, [System.StringComparison]::OrdinalIgnoreCase) -ge 0) {
+        if (Test-DreamSkinTrayCommandLine -CommandLine $process.CommandLine -ScriptPath $scriptPath) {
           $matchesTray = $true
           break
         }
@@ -472,6 +485,8 @@ function Install-DreamSkinRuntimeEngine {
     'assets\safe-css-validator.mjs',
     'assets\selectors.json',
     'assets\theme-package-validator.mjs',
+    'assets\theme-preferences.mjs',
+    'assets\appearance-presets.json',
     'assets\theme.json',
     'presets\preset-gothic-void-crusade\background.jpg',
     'presets\preset-gothic-void-crusade\theme.json',
@@ -483,6 +498,8 @@ function Install-DreamSkinRuntimeEngine {
     'scripts\injector.mjs',
     'scripts\install-dream-skin.ps1',
     'scripts\localization-windows.ps1',
+    'scripts\native-manager.ps1',
+    'scripts\validate-native-css.mjs',
     'scripts\restore-dream-skin.ps1',
     'scripts\start-dream-skin.ps1',
     'scripts\theme-windows.ps1',
@@ -1514,6 +1531,12 @@ function Read-DreamSkinState {
       -not (Test-DreamSkinBrowserId -Value "$($state.browserId)")) {
       throw 'State browser ID is invalid.'
     }
+    if ($properties -contains 'injectorStartedAt' -and $state.injectorStartedAt -is [datetime]) {
+      if ($state.injectorStartedAt.Kind -eq [DateTimeKind]::Unspecified) {
+        throw 'State injector start time has no time zone.'
+      }
+      $state.injectorStartedAt = $state.injectorStartedAt.ToUniversalTime().ToString('o')
+    }
     return $state
   } catch {
     throw "Dream Skin state is unreadable; it was preserved for inspection: $Path"
@@ -1602,10 +1625,6 @@ function Stop-DreamSkinRecordedInjector {
     try { $exitedWhileReadingStart = [bool]$processHandle.HasExited } catch {}
     if ($exitedWhileReadingStart) { return $true }
   }
-  if ($startTimeReadable -and $expectedStartedAt -and $startedAt -cne $expectedStartedAt) {
-    Write-Warning "Recorded injector PID $processId started at a different time than the saved process; treating the saved state as stale."
-    return $false
-  }
 
   $process = Get-CimInstance Win32_Process -Filter "ProcessId = $processId" -ErrorAction SilentlyContinue
   if (-not $process) {
@@ -1661,6 +1680,10 @@ function Stop-DreamSkinRecordedInjector {
   $identityMatches = [bool]($isNodeExecutable -and $nodeMatches -and $injectorMatches -and $startMatches)
 
   if (-not $identityMatches) {
+    if (-not $isNodeExecutable -or (-not $injectorMatches -and -not $startMatches)) {
+      Write-Warning "Recorded injector PID $processId belongs to a different process started at a different time; treating the saved state as stale."
+      return $false
+    }
     throw "The recorded injector PID $processId is running, but its visible identity does not match the saved Dream Skin process. State was preserved."
   }
 

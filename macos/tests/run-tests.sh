@@ -100,7 +100,7 @@ UPDATE_JSON="$({
 })"
 "$NODE" -e '
   const value = JSON.parse(process.argv[1]);
-  if (value.currentVersion !== "v1.5.23" || value.latestVersion !== "v9.8.7") process.exit(1);
+  if (value.currentVersion !== "v1.6.0-beta.2" || value.latestVersion !== "v9.8.7") process.exit(1);
   if (!value.updateAvailable) process.exit(1);
   if (value.releaseUrl !== "https://github.com/Fei-Away/Codex-Dream-Skin/releases/latest") process.exit(1);
 ' "$UPDATE_JSON"
@@ -110,7 +110,7 @@ UPDATE_REDIRECT_JSON="$({
 })"
 "$NODE" -e '
   const value = JSON.parse(process.argv[1]);
-  if (value.currentVersion !== "v1.5.23" || value.latestVersion !== "v9.8.7") process.exit(1);
+  if (value.currentVersion !== "v1.6.0-beta.2" || value.latestVersion !== "v9.8.7") process.exit(1);
   if (!value.updateAvailable) process.exit(1);
   if (value.releaseUrl !== "https://github.com/Fei-Away/Codex-Dream-Skin/releases/latest") process.exit(1);
 ' "$UPDATE_REDIRECT_JSON"
@@ -203,6 +203,7 @@ fi
 "$NODE" "$ROOT/tests/image-metadata.test.mjs"
 "$NODE" "$ROOT/tests/injector-bootstrap.test.mjs"
 "$NODE" "$ROOT/tests/window-readiness.test.mjs"
+"$NODE" "$ROOT/tests/operation-state-watch.test.mjs"
 "$NODE" "$ROOT/tests/renderer-inject.test.mjs"
 "$NODE" "$ROOT/tests/safe-css-validator.test.mjs"
 "$NODE" "$ROOT/tests/theme-stage.test.mjs"
@@ -218,6 +219,7 @@ fi
 "$ROOT/tests/community-apply-transaction.test.sh"
 "$ROOT/tests/theme-zip-extract.test.sh"
 "$ROOT/tests/installer-preflight.test.sh"
+"$ROOT/tests/installer-launch-failure.test.sh"
 "$NODE" "$ROOT/tests/theme-config.test.mjs"
 
 # check-image-dimensions rejects decompression bombs before sips can rasterize them.
@@ -1162,10 +1164,39 @@ assert_theme_config_install_rejected duplicate-desktop "$DUPLICATE_DESKTOP_CONFI
   "$TMP/config-duplicate-desktop-backup.json"
 
 MULTILINE_CONFIG="$TMP/config-multiline.toml"
-/usr/bin/printf '%s\n' 'note = """value' 'continued"""' '[desktop]' 'keep = true' \
-  > "$MULTILINE_CONFIG"
-assert_theme_config_install_rejected multiline "$MULTILINE_CONFIG" \
-  "$TMP/config-multiline-backup.json"
+MULTILINE_BACKUP="$TMP/config-multiline-backup.json"
+/bin/cat > "$MULTILINE_CONFIG" <<'TOML'
+note = """value
+[desktop]
+continued"""
+[desktop]
+appearanceTheme = "system"
+notes = '''retained
+appearanceTheme = "fake"
+'''
+[mcp_servers.example]
+args = ["""arg
+continued""", '''literal
+continued''']
+TOML
+/bin/cp "$MULTILINE_CONFIG" "$TMP/original-multiline.toml"
+"$NODE" "$ROOT/scripts/theme-config.mjs" install "$MULTILINE_CONFIG" "$MULTILINE_BACKUP" dark >/dev/null
+"$NODE" -e '
+  const fs = require("node:fs");
+  const original = fs.readFileSync(process.argv[1], "utf8");
+  const expected = original.replace(`appearanceTheme = "system"`, `appearanceTheme = "dark"`);
+  if (fs.readFileSync(process.argv[2], "utf8") !== expected) process.exit(1);
+' "$TMP/original-multiline.toml" "$MULTILINE_CONFIG"
+"$NODE" "$ROOT/scripts/theme-config.mjs" restore "$MULTILINE_CONFIG" "$MULTILINE_BACKUP" >/dev/null
+/usr/bin/cmp -s "$MULTILINE_CONFIG" "$TMP/original-multiline.toml"
+[ ! -e "$MULTILINE_BACKUP" ]
+[ ! -e "$MULTILINE_CONFIG.dream-skin.lock" ]
+
+UNTERMINATED_MULTILINE_CONFIG="$TMP/config-unterminated-multiline.toml"
+/usr/bin/printf '%s\n' 'note = """value' 'continued' '[desktop]' 'keep = true' \
+  > "$UNTERMINATED_MULTILINE_CONFIG"
+assert_theme_config_install_rejected unterminated-multiline "$UNTERMINATED_MULTILINE_CONFIG" \
+  "$TMP/config-unterminated-multiline-backup.json"
 
 CRLF_CONFIG="$TMP/config-crlf.toml"
 CRLF_BACKUP="$TMP/config-crlf-backup.json"
@@ -1176,7 +1207,7 @@ CRLF_BACKUP="$TMP/config-crlf-backup.json"
 "$NODE" "$ROOT/scripts/theme-config.mjs" restore "$CRLF_CONFIG" "$CRLF_BACKUP" >/dev/null
 /usr/bin/cmp -s "$CRLF_CONFIG" "$TMP/original-crlf.toml"
 
-/usr/bin/env -u HOME /bin/bash -c '. "$1/scripts/common-macos.sh"; [ -n "$HOME" ] && [ "$SKIN_VERSION" = "1.5.23" ]' _ "$ROOT"
+/usr/bin/env -u HOME /bin/bash -c '. "$1/scripts/common-macos.sh"; [ -n "$HOME" ] && [ "$SKIN_VERSION" = "1.6.0-beta.2" ]' _ "$ROOT"
 if [ "${CODEX_DREAM_SKIN_SKIP_DOCTOR:-0}" = "1" ]; then
   printf 'SKIP: Doctor requires an installed, signed Codex app.\n'
   DOCTOR_RESULT="skipped"

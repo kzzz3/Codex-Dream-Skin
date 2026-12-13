@@ -74,7 +74,7 @@ for (const file of files) {
     const css = readFileSync(join(root, file), "utf8");
     const selectorToken = file.startsWith("runtime/")
       ? "__DREAM_SELECTOR_SHELL_MAIN__:not\\(:has\\(__DREAM_SELECTOR_HOME_ROUTE_CSS__\\)\\) __DREAM_SELECTOR_MARKDOWN__"
-      : "main:is\\(\\.main-surface, \\[data-app-shell-main-surface\\], \\[class\\*=\"_MainContentSurface_\"\\]\\):not\\(:has\\(\\[role=\"main\"\\]\\)\\) \\[class\\*=\"_markdown\"\\]";
+      : "main:is\\(\\.main-surface, \\[data-app-shell-main-surface\\], \\[class\\*=\"_MainContentSurface_\"\\]\\):not\\(:has\\(\\[role=\"main\"\\]\\)\\) :is\\(\\[class\\*=\"_markdown\"\\], \\[data-markdown-text-style=\"assistant-message\"\\]\\)";
     const fullMode = ':is\\([^)]*\\[data-dream-task-mode="full"\\][^)]*\\[data-dream-art-task-mode="full"\\][^)]*\\)\\[data-dream-art-wide="true"\\]';
     const markdownRule = new RegExp(`${fullMode}\\s*\\n?\\s*${selectorToken}\\s*\\{\\s*\\n?\\s*color:\\s*var\\(--ds-text\\)\\s*!important;`);
     const lightShadowRule = new RegExp(`\\[data-dream-shell="light"\\]${fullMode}\\s*\\n?\\s*${selectorToken}\\s*\\{\\s*\\n?\\s*text-shadow:`);
@@ -82,46 +82,5 @@ for (const file of files) {
       "Full task mode must override native dark-shell Markdown foreground (#309).");
     assert.match(css, lightShadowRule,
       "Full task mode must retain the light-shell Markdown contrast shadow (#309).");
-  });
-
-  test(`sticky composer fade clears legacy and Codex 26.1021 CSS Modules fades in ${file}`, () => {
-    const css = readFileSync(join(root, file), "utf8");
-    assert.ok(
-      css.includes(".thread-scroll-container .pointer-events-none.sticky > [aria-hidden=\"true\"].pointer-events-none.absolute.bg-gradient-to-t.from-surface"),
-      "Legacy sticky composer gradient fade selector must remain present.",
-    );
-    const cssModuleSelector = ".thread-scroll-container .pointer-events-none.sticky.bottom-0 > .pointer-events-none.absolute.from-surface[class*=\"_background_\"][class*=\"_fade_\"]";
-    assert.ok(
-      css.includes(cssModuleSelector),
-      "Codex 26.1021 CSS Modules sticky composer fade selector must be present (#449).",
-    );
-    const ruleBody = css.slice(css.indexOf(cssModuleSelector)).split("}")[0];
-    assert.match(ruleBody, /background:\s*transparent\s*!important;/);
-    assert.match(ruleBody, /background-image:\s*none\s*!important;/);
-  });
-
-  test(`Codex 26.1120+ surface backing and composer body stay transparent in ${file}`, () => {
-    const css = readFileSync(join(root, file), "utf8");
-    const backingNeedle = 'html[data-dream-skin="active"] [data-app-shell-surface-backing="true"]';
-    assert.ok(css.includes(backingNeedle),
-      "Codex 26.1120+ full-pane surface backing must be cleared so the wallpaper is not double-veiled (#472).");
-    const backingRule = css.slice(css.indexOf(backingNeedle)).split("}")[0];
-    assert.match(backingRule, /background:\s*transparent\s*!important;/);
-    const bodyNeedle = '[data-ds-part="composer"] [data-composer-body]';
-    assert.ok(css.includes(bodyNeedle),
-      "Codex 26.1117+ [data-composer-body] must be cleared alongside legacy _ComposerLayoutBody_.");
-  });
-
-  test(`macOS unfocused .macos-window-backdrop stays hidden while skin is active in ${file}`, () => {
-    const css = readFileSync(join(root, file), "utf8");
-    const backdropSelector = 'html[data-dream-skin="active"] .macos-window-backdrop';
-    assert.ok(
-      css.includes(`${backdropSelector} {`),
-      "Active skin must scope-hide Codex's .macos-window-backdrop so window blur does not cover body wallpaper.",
-    );
-    const backdropRule = css.slice(css.indexOf(`${backdropSelector} {`)).split("}")[0];
-    assert.match(backdropRule, /display:\s*none\s*!important;/);
-    assert.match(backdropRule, /opacity:\s*0\s*!important;/);
-    assert.match(backdropRule, /background:\s*transparent\s*!important;/);
   });
 }

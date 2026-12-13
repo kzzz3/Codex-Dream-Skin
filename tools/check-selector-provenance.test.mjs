@@ -142,7 +142,9 @@ test("missing or malformed provenance fails closed", () => {
   assert.throws(() => readProvenance("{not json"), /not valid JSON/);
 });
 
-test("the CLI still runs when its path needs URL escaping or Windows separators", async () => {
+test("the CLI still runs when its path needs URL escaping", async () => {
+  // A space is percent-encoded in import.meta.url, and macOS os.tmpdir() sits
+  // behind the /var -> /private/var symlink; the CLI must still run.
   const root = await mkdtemp(path.join(os.tmpdir(), "selector provenance "));
   try {
     const tools = path.join(root, "tools");

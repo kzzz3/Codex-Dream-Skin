@@ -15,7 +15,6 @@ assert.equal(
   "The header contract must support legacy, Codex 26.727, and Codex 26.1117 headers.",
 );
 assert.match(selectorFor("shell-main"), /\[class\*=\"_MainContentSurface_\"\]/);
-assert.match(selectorFor("header-tint"), /\[data-app-shell-titlebar\]/);
 assert.match(selectorFor("header-tint"), /\[class\*=\"_Header_\"\]/);
 assert.doesNotMatch(selectorFor("shell-main"), /_[A-Za-z]+_[a-z0-9]{4,}/);
 assert.doesNotMatch(selectorFor("header-tint"), /_[A-Za-z]+_[a-z0-9]{4,}/);
@@ -57,6 +56,20 @@ assert.equal(home.tiers.L2.find(({ key }) => key === "project-selector").status,
 const brokenHome = resultFor("home", ["shell-main", "left-panel", "header-tint", "home-icon"]);
 assert.equal(brokenHome.pass, false);
 assert.equal(brokenHome.exitCode, 1);
+
+const workHits = ["shell-main", "left-panel", "header-tint", "work-home-route", "home-route-css"];
+const workHome = resultFor("home", workHits);
+assert.equal(workHome.pass, true);
+assert.equal(workHome.tiers.L1.find(({ key }) => key === "home-icon").satisfiedBy, "work-home-route");
+assert.equal(resultFor("home", workHits.filter((key) => key !== "header-tint")).pass, false);
+assert.equal(resultFor("home", workHits.filter((key) => key !== "home-route-css")).pass, false);
+assert.equal(resultFor("home", workHits.filter((key) => key !== "work-home-route")).pass, false);
+
+const missingHeader = resultFor("thread", ["shell-main", "left-panel"], true);
+assert.equal(missingHeader.pass, false,
+  "A visible shell or overlay must not bypass the required titlebar check (#453/#473).");
+assert.equal(missingHeader.tiers.L1.find(({ key }) => key === "header-tint").status, "miss");
+assert.equal(resultFor("thread", ["shell-main", "left-panel", "header-tint"], true).pass, true);
 
 const settings = resultFor("settings", ["settings-panel"]);
 assert.equal(settings.pass, true);

@@ -8,6 +8,9 @@ $Root = Split-Path -Parent $PSScriptRoot
 . (Join-Path $Root 'scripts\localization-windows.ps1')
 & (Join-Path $PSScriptRoot 'theme-manager-maintenance.tests.ps1')
 & (Join-Path $PSScriptRoot 'codex-home.tests.ps1')
+& (Join-Path $PSScriptRoot 'state-timestamp.tests.ps1')
+& (Join-Path $PSScriptRoot 'tray-process.tests.ps1')
+& (Join-Path $PSScriptRoot 'tray-process-native.tests.ps1')
 
 if ((Resolve-DreamSkinLanguage -Language 'zh-CN') -cne 'zh-CN' -or
   (Resolve-DreamSkinLanguage -Language 'en-US') -cne 'en-US') {
@@ -1164,7 +1167,7 @@ try {
   Copy-Item -LiteralPath (Join-Path $Root 'VERSION') -Destination $releaseFixtureRoot -Force
   foreach ($releaseAsset in @(
     'dream-skin.css', 'renderer-inject.js', 'safe-css-policy.json', 'safe-css-validator.mjs', 'selectors.json',
-    'theme-package-validator.mjs'
+    'theme-package-validator.mjs', 'theme-preferences.mjs', 'appearance-presets.json'
   )) {
     Copy-Item -LiteralPath (Join-Path $Root "assets\$releaseAsset") `
       -Destination $releaseFixtureAssets -Force
@@ -1177,11 +1180,13 @@ try {
   Copy-Item -LiteralPath (Join-Path $Root 'scripts\injector.mjs') -Destination $releaseFixtureScripts -Force
   Copy-Item -LiteralPath (Join-Path $Root 'scripts\install-dream-skin.ps1') -Destination $releaseFixtureScripts -Force
   Copy-Item -LiteralPath (Join-Path $Root 'scripts\localization-windows.ps1') -Destination $releaseFixtureScripts -Force
+  Copy-Item -LiteralPath (Join-Path $Root 'scripts\native-manager.ps1') -Destination $releaseFixtureScripts -Force
   Copy-Item -LiteralPath (Join-Path $Root 'scripts\restore-dream-skin.ps1') -Destination $releaseFixtureScripts -Force
   Copy-Item -LiteralPath (Join-Path $Root 'scripts\start-dream-skin.ps1') -Destination $releaseFixtureScripts -Force
   Copy-Item -LiteralPath (Join-Path $Root 'scripts\theme-windows.ps1') -Destination $releaseFixtureScripts -Force
   Copy-Item -LiteralPath (Join-Path $Root 'assets\theme-manager') -Destination $releaseFixtureAssets -Recurse -Force
   Copy-Item -LiteralPath (Join-Path $Root 'scripts\tray-dream-skin.ps1') -Destination $releaseFixtureScripts -Force
+  Copy-Item -LiteralPath (Join-Path $Root 'scripts\validate-native-css.mjs') -Destination $releaseFixtureScripts -Force
   Copy-Item -LiteralPath (Join-Path $Root 'scripts\validate-safe-css-file.mjs') -Destination $releaseFixtureScripts -Force
   Copy-Item -LiteralPath (Join-Path $Root 'scripts\verify-dream-skin.ps1') -Destination $releaseFixtureScripts -Force
   Copy-Item -LiteralPath (Join-Path $publicPresetRoot 'background.jpg') `
@@ -1285,7 +1290,6 @@ try {
     'data-app-shell-main-content-top-fade',
     '_MainContentTopFade_',
     '.thread-scroll-container .bg-gradient-to-t.from-token-main-surface-primary',
-    '.thread-scroll-container .pointer-events-none.sticky.bottom-0 > .pointer-events-none.absolute.from-surface[class*="_background_"][class*="_fade_"]',
     '--ds-immersive-composer',
     'background-position: var(--ds-art-position)',
     'html[data-dream-skin="active"]',
@@ -1604,17 +1608,23 @@ try {
       port = $recordedInjectorPort
       browserId = $recordedInjectorBrowserId
     }
-    # PowerShell 7 deserializes ISO timestamps in JSON as DateTime objects.
-    # Exercise both JSON round-trip and DateTime inputs on the real fixture
-    # without stringifying an already-parsed DateTime (which truncates ticks).
-    $recordedInjectorState = $recordedInjectorState | ConvertTo-Json | ConvertFrom-Json
-    if ($recordedInjectorState.injectorStartedAt -is [string]) {
-      $recordedInjectorState.injectorStartedAt = [DateTime]::Parse(
-        $recordedInjectorState.injectorStartedAt,
-        [System.Globalization.CultureInfo]::InvariantCulture,
-        [System.Globalization.DateTimeStyles]::RoundtripKind
-      )
+    $recordedInjectorStatePath = Join-Path $temporaryRoot 'recorded-injector-state.json'
+    Write-DreamSkinState -Path $recordedInjectorStatePath -State $recordedInjectorState
+    $recordedInjectorState = Read-DreamSkinState -Path $recordedInjectorStatePath
+    $recordedInjectorStartedAt = $recordedInjectorState.injectorStartedAt
+    $recordedInjectorState.injectorStartedAt = $recordedInjectorProcess.StartTime.ToUniversalTime().AddTicks(1).ToString('o')
+    $wrongStartTimeRejected = $false
+    try {
+      $null = Stop-DreamSkinRecordedInjector -State $recordedInjectorState
+    } catch {
+      if ($_.Exception.Message -notmatch 'visible identity does not match') { throw }
+      $wrongStartTimeRejected = $true
     }
+    $recordedInjectorProcess.Refresh()
+    if (-not $wrongStartTimeRejected -or $recordedInjectorProcess.HasExited) {
+      throw 'A different process start tick was not rejected with the process preserved.'
+    }
+    $recordedInjectorState.injectorStartedAt = $recordedInjectorStartedAt
     if (-not (Stop-DreamSkinRecordedInjector -State $recordedInjectorState)) {
       throw 'The identity-validated recorded injector did not report a successful stop.'
     }

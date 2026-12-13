@@ -1,16 +1,48 @@
 # Windows Changelog
 
+## 1.6.0-beta.2 (Pre-release)
+
+- Windows 无运行时行为变更，仅同步版本号以配合 macOS 预发布版本号解析热修复；完整说明见 [v1.6.0-beta.2 发布说明](../docs/releases/v1.6.0-beta.2.md)。
+
+## 1.6.0-beta.1 (Pre-release)
+
+- Windows 原生主题管理器升级为 Fluent 风格侧栏主题工作台，对齐 macOS 的壁纸卡片、快速预览、浅/暗色主题切换、ZIP 导入与主题管理体验。
+- 新增内嵌 19 部件 Safe CSS 外观编辑器，支持三态样式调节、纯内存实时预览、未保存草稿保护、SHA-256 冲突校验与原生 Codex 窗口点选拾取 / 点击高亮。
+- 新增内置使用指南、内嵌设置页与校验型后台自动更新（GitHub Releases HTTPS 白名单 + `SHA256SUMS.txt` 校验 + 租约锁定启动安装器）。
+- 完整预发布说明与演示视频见 [v1.6.0-beta.1 发布说明](../docs/releases/v1.6.0-beta.1.md)。
+
+## 1.5.26
+
+- 修复选中文字操作条和注释输入卡片透出后方正文的问题，保留原生选区与输入（[#493](https://github.com/Fei-Away/Codex-Dream-Skin/pull/493)，感谢 @X-Immortal 的 #465）。
+- 新增原生“外观…”编辑器，支持侧栏、会话、输入框及焦点状态的区域透明度、七套玻璃预设、小数输入、实时预览与按主题保存的命名方案；打开时保留原设置，取消撤销本次预览（[#483](https://github.com/Fei-Away/Codex-Dream-Skin/pull/483)，感谢 @pretendhigh 在 #434、#474 中的贡献）。
+- 诊断 DOM 采集仅保留登记的结构信息，写入前移除任意属性、ID、类名哈希、私人路由及错误内容（[#492](https://github.com/Fei-Away/Codex-Dream-Skin/pull/492)）。
+- 修复设置区域菜单模糊后会话预览卡片再次偏到窗口左上角的问题；保留原生定位、卡片模糊和主题透明度（[#469](https://github.com/Fei-Away/Codex-Dream-Skin/issues/469)）。
+- 在解析本地 CDP 发现响应前限制读取大小、目标数量和字段长度，拒绝损坏或重定向响应，保留现有身份验证（[#280](https://github.com/Fei-Away/Codex-Dream-Skin/issues/280)，JavaScript 注入器部分）。
+- macOS 与 Windows 的渲染就绪判断改用同一共享实现，并以相同场景保护已有平台差异；本次不调整启动、重试或窗口可见性策略（[#277](https://github.com/Fei-Away/Codex-Dream-Skin/issues/277)，第一阶段）。
+- 修复附件移除按钮被主题覆盖原生实色配色、悬停时对比度下降的问题，保留原生焦点与点击行为（[#468](https://github.com/Fei-Away/Codex-Dream-Skin/pull/468)，感谢 @X-Immortal）。
+- 限制最终回复中的图片宽块，避免宽图超出主题消息卡片；保留小图尺寸和表格横向滚动（[#463](https://github.com/Fei-Away/Codex-Dream-Skin/pull/463)，感谢 @X-Immortal）。
+- 修复执行摘要的旧文字无法淡出和侧栏会话标题重复选中边框的问题，保留原生过渡与整行选中状态（[#466](https://github.com/Fei-Away/Codex-Dream-Skin/pull/466)、[#467](https://github.com/Fei-Away/Codex-Dream-Skin/pull/467)，感谢 @X-Immortal）。
+- 修复纯注释消息被社区主题画成横跨对话区的空气泡；保留注释按钮、正文气泡和旧版消息样式（[#461](https://github.com/Fei-Away/Codex-Dream-Skin/pull/461)，感谢 @X-Immortal）。
+- 双端共享修复通过 [#487](https://github.com/Fei-Away/Codex-Dream-Skin/pull/487) 集成。完整说明见 [v1.5.26 发布说明](../docs/releases/v1.5.26.md)。
+
+## 1.5.25
+
+- 后续 GitHub Release 默认展示完整英文说明，顶部保留对应版本的中文入口，下载与安装信息英文在前。
+- Windows 无运行时行为变更，仅同步版本号；本版 TOML 多行字符串修复仅适用于 macOS。完整说明见 [v1.5.25 发布说明](../docs/releases/v1.5.25.md)。
+
+## 1.5.24
+
+- 修复托盘清理仅凭脚本路径子串误认其他 PowerShell 进程的问题；现在核对生成的启动前缀及完整首个 `-File` 目标，保留严格停止失败和互斥检查（[#479](https://github.com/Fei-Away/Codex-Dream-Skin/pull/479)；感谢 @TokinoChanshi 在 [#148](https://github.com/Fei-Away/Codex-Dream-Skin/pull/148) 中提出身份识别问题）。
+- 同步锚定预览卡片的局部滤镜修复，保留社区主题样式（[#469](https://github.com/Fei-Away/Codex-Dream-Skin/issues/469)、[#480](https://github.com/Fei-Away/Codex-Dream-Skin/pull/480)）。完整说明见 [v1.5.24 发布说明](../docs/releases/v1.5.24.md)。
+
 ## 1.5.23
 
-- 同步共享运行时样式与版本号以修复 macOS 失焦遮罩盖住壁纸的问题；Windows 端无额外行为变更。完整说明见 [v1.5.23 发布说明](../docs/releases/v1.5.23.md)。
+- 修复 PowerShell 7 读取状态文件时自动转换时间类型，导致重新应用或恢复时误拒绝正确注入进程的问题；保留精确启动时间校验（[#447](https://github.com/Fei-Away/Codex-Dream-Skin/pull/447)、[#477](https://github.com/Fei-Away/Codex-Dream-Skin/pull/477)，感谢 @K-ON99）。Windows PowerShell 5.1 默认入口不变。完整说明见 [v1.5.23 发布说明](../docs/releases/v1.5.23.md)。
 
 ## 1.5.22
 
-- 适配 Codex `26.1117+` / `26.1123` 顶栏锚点 `header[data-app-shell-titlebar]`（[Fei-Away/Codex-Dream-Skin#453](https://github.com/Fei-Away/Codex-Dream-Skin/issues/453)、[#473](https://github.com/Fei-Away/Codex-Dream-Skin/issues/473)），解决换肤后短暂显示又触发“显示校验失败”并回滚的问题。
-- 清除 Codex `26.1120+` / `26.1123` 主区底层 `[data-app-shell-surface-backing="true"]` 与新版输入框内层 `[data-composer-body]`，避免壁纸被双重遮罩压暗或输入框残留原生不透明灰底。
-- 修复原生悬停预览卡因 popover 宿主获得 `backdrop-filter` 而跳到视口左上角的问题（[Fei-Away/Codex-Dream-Skin#469](https://github.com/Fei-Away/Codex-Dream-Skin/issues/469)），以及 Codex `26.1021` 输入框上方 32px 深色渐隐硬边（[Fei-Away/Codex-Dream-Skin#449](https://github.com/Fei-Away/Codex-Dream-Skin/issues/449)）。
-- 修复 Windows 已记录的 `injectorPid` 被系统复用（如 session 0 服务或新进程）导致恢复与卸载永久报 `exit code 1` 的问题（[Fei-Away/Codex-Dream-Skin#445](https://github.com/Fei-Away/Codex-Dream-Skin/issues/445)）：在不向无关进程发信号的前提下归档陈旧状态继续恢复，同步兼容 PowerShell 7 的 `injectorStartedAt` `DateTime` 反序列化，并在静默安装/卸载失败时写入 `uninstall-error.log` / `bootstrap-error.log`。
-- 将 Windows 回环端口监听查询改为直接调用 `iphlpapi.dll` 的 `GetExtendedTcpTable`（支持 IPv4/IPv6，保留全部回环与官方 Codex 进程归属校验），解决部分 Windows 11 25H2/26H2 环境下 `Get-NetTCPConnection` 漏报监听导致误判 CDP 不可用的问题（[Fei-Away/Codex-Dream-Skin#442](https://github.com/Fei-Away/Codex-Dream-Skin/issues/442)）。完整说明见 [v1.5.22 发布说明](../docs/releases/v1.5.22.md)。
+- 适配当前 Codex 标题栏，修复皮肤短暂显示后因“显示校验失败”恢复原外观的问题（#453、#473）。
+- 同步 Work 首页、输入框、对话样式及连续壁纸修复，保留原生控件和主题透明度。Windows 官方 Store 26.1201.5006.0 已实测启动、ZIP 导入、手动切换、透明度、社区一键换肤、真实对话及完整恢复后重新应用。完整说明见 [v1.5.22 发布说明](../docs/releases/v1.5.22.md)。
 
 ## 1.5.21
 
