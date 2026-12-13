@@ -1,5 +1,11 @@
 # Windows Changelog
 
+## 1.6.0-beta.3 (Pre-release)
+
+- 合并上游 `Fei-Away/Codex-Dream-Skin` 至 `v1.6.0-beta.2` 的全部 Windows 更新：Fluent 风格侧栏主题工作台、内嵌 19 部件 Safe CSS 外观编辑器、Codex 窗口点选拾取与高亮、校验型后台自动更新、PowerShell 7 启动时间精度与托盘进程识别修复。
+- 保留本仓库的 Windows 可靠性增强：通过 Win32 `iphlpapi.dll` `GetExtendedTcpTable` 原生枚举 IPv4/IPv6 回环监听端口（`#442`），安全识别并跳过已被系统复用的旧注入器 PID 且记录静默安装/卸载错误日志以免阻断恢复（`#445`）。
+- 完整预发布说明见 [v1.6.0-beta.3 发布说明](../docs/releases/v1.6.0-beta.3.md)。
+
 ## 1.6.0-beta.2 (Pre-release)
 
 - Windows 无运行时行为变更，仅同步版本号以配合 macOS 预发布版本号解析热修复；完整说明见 [v1.6.0-beta.2 发布说明](../docs/releases/v1.6.0-beta.2.md)。
