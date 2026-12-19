@@ -1,9 +1,14 @@
 # Changelog
 
+## 1.6.0-beta.4 (Pre-release)
+
+- macOS 无运行时行为变更，仅同步版本号以配合 Windows 商店版 Codex 双入口识别修复（[#512](https://github.com/Fei-Away/Codex-Dream-Skin/issues/512)）。
+- [v1.6.0-beta.4 完整发布说明](../docs/releases/v1.6.0-beta.4.md)
+
 ## 1.6.0-beta.3 (Pre-release)
 
-- 合并上游 `Fei-Away/Codex-Dream-Skin` 至 `v1.6.0-beta.2` 的全部 macOS 更新：原生侧栏主题工作台、统一 19 部件 Safe CSS 外观编辑器、Codex 实景拾取与点击高亮、校验型后台自动更新、预发布语义版本解析热修复、Codex 窗口失焦壁纸不丢失（`.macos-window-backdrop` 透明化）及锚定预览卡片模糊位置修复。
-- 适配本仓库自动发布流程并提升双端版本号至 `1.6.0-beta.3`；完整预发布说明见 [v1.6.0-beta.3 发布说明](../docs/releases/v1.6.0-beta.3.md)。
+- 修复 Markdown 表格的复制和展开按钮淡出后仍残留半透明方块的问题，保留键盘焦点提示（[#506](https://github.com/Fei-Away/Codex-Dream-Skin/issues/506)）。
+- [v1.6.0-beta.3 完整发布说明](../docs/releases/v1.6.0-beta.3.md)
 
 ## 1.6.0-beta.2 (Pre-release)
 

@@ -1,10 +1,17 @@
 # Windows Changelog
 
+## 1.6.0-beta.4 (Pre-release)
+
+- 修复 Windows 商店版 Codex 的 `App` 和 `Skydive` 共用 `app/ChatGPT.exe` 时，安装器与启动器误报未安装 Codex 或无法验证身份的问题（[#512](https://github.com/Fei-Away/Codex-Dream-Skin/issues/512)，[#513](https://github.com/Fei-Away/Codex-Dream-Skin/pull/513)，感谢 @nicknameQAQ）。
+- [v1.6.0-beta.4 完整发布说明](../docs/releases/v1.6.0-beta.4.md)
+
 ## 1.6.0-beta.3 (Pre-release)
 
-- 合并上游 `Fei-Away/Codex-Dream-Skin` 至 `v1.6.0-beta.2` 的全部 Windows 更新：Fluent 风格侧栏主题工作台、内嵌 19 部件 Safe CSS 外观编辑器、Codex 窗口点选拾取与高亮、校验型后台自动更新、PowerShell 7 启动时间精度与托盘进程识别修复。
-- 保留本仓库的 Windows 可靠性增强：通过 Win32 `iphlpapi.dll` `GetExtendedTcpTable` 原生枚举 IPv4/IPv6 回环监听端口（`#442`），安全识别并跳过已被系统复用的旧注入器 PID 且记录静默安装/卸载错误日志以免阻断恢复（`#445`）。
-- 完整预发布说明见 [v1.6.0-beta.3 发布说明](../docs/releases/v1.6.0-beta.3.md)。
+- 修复换肤验证成功后管理器仍长时间无法操作的问题。换肤期间请求关闭会在操作结束后生效，同时修复从 PowerShell 7 启动时校验命令加载失败的问题（[#509](https://github.com/Fei-Away/Codex-Dream-Skin/issues/509)）。
+- 点击任务和提问通知会回到发出通知的换肤会话，保留配置隔离。窗口重载后自动恢复主题和通知。静音设置继续生效，开启声音时使用 Windows 提示音（[#508](https://github.com/Fei-Away/Codex-Dream-Skin/issues/508)）。
+- 主题库底栏集中显示选中主题及常用操作，复用缩略图，并减少同一次换肤中重复的图片校验。
+- 修复 Markdown 表格的复制和展开按钮淡出后仍残留半透明方块的问题，保留键盘焦点提示（[#506](https://github.com/Fei-Away/Codex-Dream-Skin/issues/506)）。
+- [v1.6.0-beta.3 完整发布说明](../docs/releases/v1.6.0-beta.3.md)
 
 ## 1.6.0-beta.2 (Pre-release)
 
