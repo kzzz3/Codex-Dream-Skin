@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.6.0-beta.6 (Pre-release)
+
+- 适配 Codex `26.1218+` 新版顶部/底部渐变遮罩，不依赖 CSS Module hash。
+- 优化深色宽壁纸会话界面通透度（背景蒙层 `0.45 / 0.35 / 0.25`，侧边栏与面板 `0.42`）。
+- [v1.6.0-beta.6 完整发布说明](../docs/releases/v1.6.0-beta.6.md)
+
 ## 1.6.0-beta.5 (Pre-release)
 
 - 修复应用皮肤后在最大化、全屏或宽窗口下 Codex 回复中的 Markdown 表格向左越出消息卡片、右侧留白且边缘文字被渐隐遮罩淡化的问题；宽表与窄表均与消息正文对齐，保留宽表横向滚动、键盘焦点框与表格展开预览（[#504](https://github.com/Fei-Away/Codex-Dream-Skin/issues/504)，[#515](https://github.com/Fei-Away/Codex-Dream-Skin/pull/515)，感谢 @Susannasusu）。

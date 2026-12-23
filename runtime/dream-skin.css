@@ -51,16 +51,16 @@
   --ds-immersive-mid: rgb(var(--ds-bg-rgb) / var(--ds-art-bg-alpha, .26));
   --ds-immersive-far: rgb(var(--ds-bg-rgb) / var(--ds-art-bg-alpha, .16));
   --ds-immersive-sidebar: rgb(var(--ds-panel-rgb) / var(--ds-art-panel-alpha, .46));
-  --ds-task-immersive-sidebar: rgb(var(--ds-panel-rgb) / var(--ds-art-panel-alpha, .70));
+  --ds-task-immersive-sidebar: rgb(var(--ds-panel-rgb) / var(--ds-art-panel-alpha, .42));
   --ds-immersive-chrome: rgb(var(--ds-panel-rgb) / var(--ds-art-panel-alpha, .28));
   --ds-immersive-composer: rgb(var(--ds-panel-rgb) / var(--ds-art-panel-alpha, .44));
   --ds-immersive-composer-solid: color-mix(in srgb,
     rgb(var(--ds-panel-2-rgb)) 88%,
     rgb(var(--ds-muted-rgb)) 12%);
   --ds-immersive-line: rgb(var(--ds-muted-rgb) / .42);
-  --ds-task-immersive-edge: rgb(var(--ds-bg-rgb) / var(--ds-art-bg-alpha, .82));
-  --ds-task-immersive-mid: rgb(var(--ds-bg-rgb) / var(--ds-art-bg-alpha, .74));
-  --ds-task-immersive-far: rgb(var(--ds-bg-rgb) / var(--ds-art-bg-alpha, .60));
+  --ds-task-immersive-edge: rgb(var(--ds-bg-rgb) / var(--ds-art-bg-alpha, .45));
+  --ds-task-immersive-mid: rgb(var(--ds-bg-rgb) / var(--ds-art-bg-alpha, .35));
+  --ds-task-immersive-far: rgb(var(--ds-bg-rgb) / var(--ds-art-bg-alpha, .25));
 }
 
 html[data-dream-skin="active"][data-dream-shell="light"] {
@@ -1402,7 +1402,9 @@ html[data-dream-skin="active"][data-dream-art-wide="true"] __DREAM_SELECTOR_SHEL
    attribute form is limited to the childless native overlay; the class forms
    keep covering builds that still tag the overlay itself. */
 html[data-dream-skin="active"][data-dream-art-wide="true"] __DREAM_SELECTOR_SHELL_MAIN__
-  __DREAM_SELECTOR_MAIN_CONTENT_TOP_FADE__ {
+  __DREAM_SELECTOR_MAIN_CONTENT_TOP_FADE__,
+html[data-dream-skin="active"][data-dream-art-wide="true"] __DREAM_SELECTOR_SHELL_MAIN__
+  [data-app-shell-fade="true"] {
   display: none !important;
   background: transparent !important;
 }
@@ -1535,8 +1537,22 @@ html[data-dream-skin="active"][data-dream-art-wide="true"]:not([data-dream-task-
 html[data-dream-skin="active"][data-dream-art-wide="true"]:not([data-dream-task-mode="off"])
   .thread-scroll-container .pointer-events-none.sticky > [aria-hidden="true"].pointer-events-none.absolute.bg-gradient-to-t.from-surface,
 html[data-dream-skin="active"][data-dream-art-wide="true"]:not([data-dream-task-mode="off"])
-  .thread-scroll-container .pointer-events-none.sticky.bottom-0 > [class*="_fade_"].pointer-events-none.absolute.from-surface:empty {
+  .thread-scroll-container .pointer-events-none.sticky.bottom-0 > [class*="_fade_"].pointer-events-none.absolute.from-surface:empty,
+html[data-dream-skin="active"][data-dream-art-wide="true"]:not([data-dream-task-mode="off"])
+  .thread-scroll-container > :has(> [data-thread-scroll-footer="true"])::before,
+html[data-dream-skin="active"][data-dream-art-wide="true"]:not([data-dream-task-mode="off"])
+  .thread-scroll-container > :has(> [data-thread-scroll-footer="true"])::after {
   background: transparent !important;
+  background-image: none !important;
+}
+
+/* Fork translucency tuning for dark wide-art conversations (Codex 26.1218+). */
+html[data-dream-skin="active"][data-dream-shell="dark"][data-dream-art-wide="true"]:not([data-dream-task-mode="off"]) {
+  --ds-upload-panel-alpha: 0.42 !important;
+  --ds-upload-bg-alpha: 0.42 !important;
+  --ds-upload-panel-alt-alpha: 0.42 !important;
+  --ds-theme-color-panel: rgb(var(--ds-panel-rgb) / 0.42) !important;
+  --ds-theme-color-panel-alt: rgb(var(--ds-panel-2-rgb) / 0.42) !important;
 }
 
 /* Paint wide wallpaper and its scrim once, in viewport coordinates. Sidebar,
