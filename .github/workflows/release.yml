@@ -363,7 +363,7 @@ jobs:
     name: Build macOS DMG
     needs: [guard, create-tag]
     if: needs.guard.outputs.should_release == 'true'
-    runs-on: macos-latest
+    runs-on: macos-15-intel
     steps:
       - name: Check out source
         uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
